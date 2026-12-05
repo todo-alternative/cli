@@ -1,0 +1,19 @@
+{
+  "name": "@todo-alternative/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "todo-alternative from the command line: tasks, sync and backup, for people, scripts, CI and AI agents. No dependencies.",
+  "type": "module",
+  "bin": {
+    "todo-alt": "bin/todo-alt.mjs"
+  },
+  "files": ["bin", "src", "vendor"],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "vendor": "node tools/vendor.mjs",
+    "build": "node tools/build.mjs"
+  }
+}
