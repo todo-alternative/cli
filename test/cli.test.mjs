@@ -2,10 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { signRequest } from '../vendor/sync-s3-js/index.js';
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { signRequest, decodeSetup } from '../vendor/sync-s3-js/index.js';
 import { startFakeS3 } from './vendor/fake-s3.mjs';
 import { acquireLock } from '../src/lock.js';
-import { tempDir, run } from './helpers.mjs';
+import { tempDir, run, runEnv } from './helpers.mjs';
 
 test('lists, tasks and steps', async (t) => {
   const dir = await tempDir(t);
@@ -122,4 +124,77 @@ test('two devices sync through S3, and a CI-style joiner can export', async (t) 
 
   assert.equal((await run(ci, 'sync', 'leave')).status, 0);
   assert.equal((await run(ci, 'status', '--json')).json().sync.setUp, false);
+});
+
+test('new storage credentials are passed on to the other devices', async (t) => {
+  const old = { accessKeyId: 'old-key', secretAccessKey: 'old-secret' };
+  const fresh = { accessKeyId: 'new-key', secretAccessKey: 'new-secret' };
+  const s3 = await startFakeS3({ credentials: old, sign: signRequest });
+  t.after(() => s3.close());
+  const laptop = await tempDir(t);
+  const ci = await tempDir(t);
+  const setUp = await run(laptop, 'sync', 'setup', '--endpoint', s3.url, '--bucket', 'todo', '--prefix', 'me', '--access-key', old.accessKeyId, '--secret-key', old.secretAccessKey, '--name', 'Laptop');
+  assert.equal(setUp.status, 0, setUp.err);
+  const { setupCode } = (await run(laptop, 'sync', 'code', '--json')).json();
+  assert.equal((await run(ci, 'sync', 'join', setupCode, '--name', 'CI')).status, 0);
+
+  // Bad command lines, and a key the storage does not know, change nothing.
+  assert.equal((await run(laptop, 'sync', 'credentials')).status, 2);
+  assert.equal((await run(laptop, 'sync', 'credentials', 'extra', '--access-key', 'a', '--secret-key', 'b')).status, 2);
+  const refused = await run(laptop, 'sync', 'credentials', '--access-key', fresh.accessKeyId, '--secret-key', fresh.secretAccessKey);
+  assert.equal(refused.status, 1);
+  assert.match(refused.err, /refused/);
+  assert.equal((await run(laptop, 'status', '--json')).json().sync.storage.accessKeyId, old.accessKeyId);
+
+  // The user makes a new key at the provider and gives it to the laptop.
+  s3.accepted.push(fresh);
+  const changed = await runEnv(laptop, { TODO_ALT_S3_ACCESS_KEY: fresh.accessKeyId, TODO_ALT_S3_SECRET_KEY: fresh.secretAccessKey }, 'sync', 'credentials');
+  assert.equal(changed.status, 0, changed.err);
+  assert.match(changed.out, /new-key/);
+  assert.match(changed.out, /old storage access key still works/);
+  assert.doesNotMatch(changed.out, /new-secret/);
+  const status = (await run(laptop, 'status', '--json')).json();
+  assert.equal(status.sync.storage.accessKeyId, fresh.accessKeyId);
+  assert.equal(status.sync.storage.secretAccessKey, undefined, 'no secret in status');
+  assert.equal(status.sync.oldCredentialsWork, true);
+  assert.match((await run(laptop, 'status')).out, /access key new-key[\s\S]*old storage access key still works/);
+  // A setup code now carries the new key.
+  const code = (await run(laptop, 'sync', 'code', '--json')).json().setupCode;
+  assert.equal(decodeSetup(code).storage.accessKeyId, fresh.accessKeyId);
+
+  // The other device takes it up when it syncs...
+  await run(laptop, 'add', 'After the change');
+  assert.equal((await run(ci, 'sync')).status, 0);
+  assert.equal((await run(ci, 'status', '--json')).json().sync.storage.accessKeyId, fresh.accessKeyId);
+
+  // ...and keeps syncing once the old key is deleted.
+  s3.accepted.splice(s3.accepted.findIndex((c) => c.accessKeyId === old.accessKeyId), 1);
+  const added = await run(ci, 'add', 'From CI');
+  assert.equal(added.status, 0, added.err);
+  const titles = (await run(laptop, 'tasks', '--json')).json().map((x) => x.title).sort();
+  assert.deepEqual(titles, ['After the change', 'From CI']);
+  assert.equal((await run(laptop, 'status', '--json')).json().sync.oldCredentialsWork, false, 'the old key is seen refused');
+  assert.equal((await run(ci, 'sync')).status, 0);
+});
+
+test('sync credentials reads the new key from stdin', async (t) => {
+  const old = { accessKeyId: 'old-key', secretAccessKey: 'old-secret' };
+  const fresh = { accessKeyId: 'new-key', secretAccessKey: 'new-secret' };
+  const s3 = await startFakeS3({ credentials: [old, fresh], sign: signRequest });
+  t.after(() => s3.close());
+  const dir = await tempDir(t);
+  await run(dir, 'sync', 'setup', '--endpoint', s3.url, '--bucket', 'todo', '--access-key', old.accessKeyId, '--secret-key', old.secretAccessKey);
+  const cli = fileURLToPath(new URL('../bin/todo-alt.mjs', import.meta.url));
+  const child = (input, ...args) => new Promise((resolve) => {
+    const p = execFile(process.execPath, [cli, '--dir', dir, 'sync', 'credentials', ...args], { env: {} }, (err, stdout, stderr) => resolve({ status: err?.code ?? 0, out: stdout, err: stderr }));
+    p.stdin.end(input);
+  });
+  const wrong = await child(`${fresh.accessKeyId}\n`, '-');
+  assert.equal(wrong.status, 2, 'only one of the two');
+  const both = await child(`${fresh.accessKeyId}\n${fresh.secretAccessKey}\n`, '-');
+  assert.equal(both.status, 0, both.err);
+  assert.equal((await run(dir, 'status', '--json')).json().sync.storage.accessKeyId, fresh.accessKeyId);
+  const secretOnly = await child(`${old.secretAccessKey}\n`, '-', '--access-key', old.accessKeyId);
+  assert.equal(secretOnly.status, 0, secretOnly.err);
+  assert.equal((await run(dir, 'status', '--json')).json().sync.storage.accessKeyId, old.accessKeyId);
 });

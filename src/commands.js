@@ -236,12 +236,18 @@ async function importCmd({ store, args }) {
 
 async function status({ store, device, dir, syncResult }) {
   const counts = store.counts();
+  let sync = { setUp: false };
+  if (device) {
+    sync = await device.status();
+    if (sync.setUp) sync.storage = await storageInUse(device);
+    if (syncResult) sync.lastRound = syncResult;
+  }
   const data = {
     dir,
     deviceId: store.replica.deviceId,
     lists: store.lists().length + 1,
     openTasks: Object.entries(counts).filter(([k]) => k === INBOX || store.getList(k)).reduce((n, [, v]) => n + v, 0),
-    sync: device ? { ...(await device.status()), ...(syncResult ? { lastRound: syncResult } : {}) } : { setUp: false },
+    sync,
   };
   const s = data.sync;
   const lines = [
@@ -250,7 +256,8 @@ async function status({ store, device, dir, syncResult }) {
     `Lists:      ${data.lists}, open tasks: ${data.openTasks}`,
     `Sync:       ${!s.setUp ? 'not set up' : s.removed ? 'this device has been removed' : `set up as "${s.name}", epoch ${s.epoch}`}`,
   ];
-  if (s.oldCredentialsWork) lines.push('            the old storage access key still works: delete it at the storage provider');
+  if (s.storage) lines.push(`Storage:    ${s.storage.endpoint}/${s.storage.bucket}${s.storage.prefix ? `/${s.storage.prefix}` : ''}, access key ${s.storage.accessKeyId}`);
+  if (s.oldCredentialsWork) lines.push(`            ${OLD_KEY_WORKS}`);
   return { data, text: lines.join('\n') };
 }
 
@@ -269,6 +276,22 @@ function storageFrom(opts, env = process.env) {
 }
 
 const defaultName = () => `CLI on ${hostname()}`;
+
+const OLD_KEY_WORKS = 'the old storage access key still works: delete it at the storage provider';
+
+// The storage settings this device uses now, without the secret key.
+//
+// They are not always those kept under STORAGE_KEY, which are the ones sync
+// was set up or joined with: DeviceSync keeps credentials taken up since
+// (from "sync credentials" here, or passed on by another device) in its own
+// state, and uses them in place of those. STORAGE_KEY must stay as it is:
+// DeviceSync drops what it took up, and forgets that the old key is still to
+// be deleted, if the credentials it was made with change. (_storage() is what
+// setupCode() and recoveryKit() use; DeviceSync has no public equivalent.)
+async function storageInUse(device) {
+  const { secretAccessKey: _, ...storage } = await device._storage();
+  return storage;
+}
 
 function roundText(r) {
   return `Synced: ${r.pulled ?? 0} pulled, ${r.pushed ?? 0} pushed${r.compacted ? ', compacted' : ''}${r.warnings?.length ? `\n${r.warnings.join('\n')}` : ''}`;
@@ -350,14 +373,51 @@ async function sync(ctx) {
       text: devices.map((d) => `${d.id.slice(0, 8)}  ${d.name || '(no name)'}${d.self ? '  (this one)' : ''}${d.listed ? '' : '  (joined, not yet confirmed)'}`).join('\n'),
     };
   }
+  if (sub === 'credentials') {
+    if (rest.length > 1 || (rest.length && rest[0] !== '-')) throw new UsageError(CREDENTIALS_USAGE);
+    let accessKeyId = opts['access-key'];
+    let secretAccessKey = opts['secret-key'];
+    if (rest[0] === '-') {
+      // Whichever of the two was not given as an option, in order, separated
+      // by white space (one to a line, say).
+      const words = (await readInput('-')).split(/\s+/).filter(Boolean);
+      const missing = [accessKeyId, secretAccessKey].filter((v) => v === undefined).length;
+      if (words.length !== missing) throw new UsageError(`Expected ${missing === 2 ? 'the access key and the secret key' : missing ? 'the secret key' : 'nothing'} on stdin`);
+      accessKeyId ??= words.shift();
+      secretAccessKey ??= words.shift();
+    }
+    accessKeyId ??= ctx.env.TODO_ALT_S3_ACCESS_KEY;
+    secretAccessKey ??= ctx.env.TODO_ALT_S3_SECRET_KEY;
+    if (!accessKeyId?.trim() || !secretAccessKey?.trim()) throw new UsageError(CREDENTIALS_USAGE);
+    try {
+      await device.changeCredentials({ accessKeyId, secretAccessKey });
+    } catch (err) {
+      if (err?.status === 401 || err?.status === 403) throw new Error(`The storage refused the new access key (${err.code ?? err.status}). Nothing was changed.`);
+      throw err;
+    }
+    // Now in use here, and waiting in the storage for the other devices.
+    let round = null;
+    try {
+      round = await device.sync();
+    } catch (err) {
+      ctx.syncFailed = err;
+    }
+    const { oldCredentialsWork } = await device.status();
+    const lines = [`Storage access key changed to ${accessKeyId.trim()}. The other devices take it up when they next sync.`];
+    if (round) lines.push(roundText(round));
+    if (oldCredentialsWork) lines.push(`Once they all have, ${OLD_KEY_WORKS}.`);
+    return { data: { accessKeyId: accessKeyId.trim(), oldCredentialsWork, round }, text: lines.join('\n') };
+  }
   if (sub === 'leave') {
     await device.leave();
     await store.replica.setMeta(STORAGE_KEY, undefined);
     ctx.device = null;
     return { data: { left: true }, text: 'Sync stopped on this device. The tasks here are kept. It stays listed among the devices until one of them is removed.' };
   }
-  throw new UsageError('Usage: todo-alt sync [now|setup|join|code|devices|leave]');
+  throw new UsageError('Usage: todo-alt sync [now|setup|join|code|devices|credentials|leave]');
 }
+
+const CREDENTIALS_USAGE = 'Usage: todo-alt sync credentials [-]  with the new access key and secret key from --access-key and --secret-key, TODO_ALT_S3_ACCESS_KEY and TODO_ALT_S3_SECRET_KEY, or stdin (-)';
 
 // name -> { run, sync, help }
 export const COMMANDS = {
@@ -377,5 +437,5 @@ export const COMMANDS = {
   export: { run: exportCmd, help: 'export [--out FILE]         a backup of everything (to stdout by default)' },
   import: { run: importCmd, help: 'import <file | ->           merge a backup in' },
   status: { run: status, help: 'status                      where the data is, and the state of sync' },
-  sync: { run: sync, sync: false, help: 'sync [now|setup|join|code|devices|leave]' },
+  sync: { run: sync, sync: false, help: 'sync [now|setup|join|code|devices|credentials|leave]' },
 };
