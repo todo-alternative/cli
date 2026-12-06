@@ -31,7 +31,7 @@ test('the store survives being closed and opened again, outbox and all', async (
 test('extractable keys are stored as JWK and come back usable; others are refused', async (t) => {
   const dir = await tempDir(t);
   const backend = await FileBackend.open(dir);
-  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-384' }, true, ['sign', 'verify']);
   await backend.setMeta('state', { name: 'x', keys: { signKey: pair.privateKey, list: [1, 2] } });
   assert.match(await readFile(join(dir, FILE_NAME), 'utf8'), /"\$cryptoKey"/);
 
@@ -40,10 +40,10 @@ test('extractable keys are stored as JWK and come back usable; others are refuse
   assert.deepEqual(state.keys.list, [1, 2]);
   assert.ok(state.keys.signKey instanceof CryptoKey);
   const data = new TextEncoder().encode('hello');
-  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, state.keys.signKey, data);
-  assert.ok(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pair.publicKey, sig, data));
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-384' }, state.keys.signKey, data);
+  assert.ok(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-384' }, pair.publicKey, sig, data));
 
-  const locked = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const locked = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-384' }, false, ['sign']);
   await assert.rejects(again.setMeta('bad', { key: locked.privateKey }), /cannot be exported/);
   assert.equal(await (await FileBackend.open(dir)).getMeta('bad'), undefined);
 });
