@@ -70,6 +70,8 @@ Listing: -c, --completed   include completed tasks
 Sync setup (or TODO_ALT_S3_ENDPOINT, _BUCKET, _REGION, _PREFIX, _ACCESS_KEY, _SECRET_KEY, _ADDRESSING):
   --endpoint URL --bucket B [--region R] [--prefix P] --access-key K --secret-key S [--addressing path|virtual]
   --name N            this device's name among the others
+sync credentials [-]: a new access key for the storage, passed on to the other devices; from
+  --access-key K --secret-key S, TODO_ALT_S3_ACCESS_KEY and _SECRET_KEY, or stdin (-: the two, one to a line)
 
 Everywhere:
   --json              print data as JSON
@@ -122,17 +124,20 @@ export async function main(argv, { io = defaultIo, env = process.env } = {}) {
 
     const makeDevice = (storage) => createDeviceSync({ replica: store.replica, storage, extractableKeys: true });
     const storage = await store.replica.getMeta(STORAGE_KEY);
-    const ctx = { store, device: storage ? makeDevice(storage) : null, makeDevice, opts, args, dir, env, syncResult: null };
+    const ctx = { store, device: storage ? makeDevice(storage) : null, makeDevice, opts, args, dir, env, syncResult: null, syncFailed: null };
 
     const autoSync = command.sync !== false && !opts.offline && ctx.device;
+    const syncFailed = (err) => {
+      const cause = err.cause?.code ?? err.cause?.message;
+      warn(`Sync failed: ${err.message}${cause ? ` (${cause})` : ''}`);
+    };
     const round = async () => {
       try {
         ctx.syncResult = await ctx.device.sync();
         for (const w of ctx.syncResult.warnings ?? []) warn(`Sync: ${w}`);
         return true;
       } catch (err) {
-        const cause = err.cause?.code ?? err.cause?.message;
-        warn(`Sync failed: ${err.message}${cause ? ` (${cause})` : ''}`);
+        syncFailed(err);
         return false;
       }
     };
@@ -146,6 +151,12 @@ export async function main(argv, { io = defaultIo, env = process.env } = {}) {
     if (failed) throw failed;
     // If the first round failed, a second is unlikely to do better.
     if (autoSync && changed && synced) synced = await round();
+    // A command that syncs itself (sync: false) may have done what it was
+    // asked and then had a round fail.
+    if (ctx.syncFailed) {
+      syncFailed(ctx.syncFailed);
+      synced = false;
+    }
     if (!synced) status = 3;
 
     if (opts.json) io.out(JSON.stringify(result.data, null, 2));

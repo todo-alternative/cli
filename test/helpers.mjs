@@ -11,12 +11,15 @@ export async function tempDir(t) {
 }
 
 // Runs the command line against `dir`. -> { status, out, err, json() }
-export async function run(dir, ...argv) {
+export const run = (dir, ...argv) => runEnv(dir, {}, ...argv);
+
+// The same, with these environment variables.
+export async function runEnv(dir, env, ...argv) {
   const out = [];
   const err = [];
   const status = await main([...argv, '--dir', dir], {
     io: { out: (s) => out.push(s), err: (s) => err.push(s) },
-    env: {},
+    env,
   });
   const text = out.join('\n');
   return { status, out: text, err: err.join('\n'), json: () => JSON.parse(text) };

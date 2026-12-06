@@ -60,14 +60,30 @@ The storage settings can come from `TODO_ALT_S3_ENDPOINT`, `_BUCKET`,
 `_REGION`, `_PREFIX`, `_ACCESS_KEY`, `_SECRET_KEY` and `_ADDRESSING` instead,
 which keeps the secret key out of shell history.
 
+After a device has been removed, make a new access key at the storage
+provider and give it to one device; it passes it on to the others through
+the storage:
+
+```sh
+# the key and secret one to a line on stdin, or --access-key/--secret-key,
+# or TODO_ALT_S3_ACCESS_KEY/TODO_ALT_S3_SECRET_KEY
+todo-alt sync credentials - < new-key.txt
+```
+
+Delete the old key at the provider once every device has synced; a device
+that has not yet taken up the new one is shut out when the old one goes.
+Until it is deleted, `sync credentials` and `status` say it still works.
+`status` shows the access key in use, which after a change is not the one
+sync was set up with; setup codes carry the one in use.
+
 Once sync is set up, every command syncs first, and again afterwards if it
 changed anything. `--offline` skips that. If sync fails, the command is still
 done here, a message goes to stderr, and the exit status is 3; the change is
 sent next time.
 
 Not here yet: removing a device or recovering with the recovery kit (use the
-web app), changing the storage credentials, and a backup that reads the
-vault with the recovery kit and keeps nothing between runs.
+web app), and a backup that reads the vault with the recovery kit and keeps
+nothing between runs.
 
 ## For scripts and agents
 
