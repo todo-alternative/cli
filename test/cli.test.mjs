@@ -90,7 +90,7 @@ test('two devices sync through S3, and a CI-style joiner can export', async (t) 
   await run(laptop, 'add', 'Before sync');
   const setup = await run(laptop, 'sync', 'setup', '--endpoint', s3.url, '--bucket', 'todo', '--prefix', 'me', '--access-key', credentials.accessKeyId, '--secret-key', credentials.secretAccessKey, '--name', 'Laptop', '--json');
   assert.equal(setup.status, 0, setup.err);
-  assert.match(setup.json().recoveryKit, /^todo-alternative-recovery-1\./);
+  assert.match(setup.json().recoveryKit, /^todo-alternative-recovery-2\./);
   assert.equal((await run(laptop, 'sync', 'setup', '--endpoint', s3.url, '--bucket', 'todo', '--access-key', 'a', '--secret-key', 'b')).status, 2, 'already set up');
 
   const { setupCode } = (await run(laptop, 'sync', 'code', '--json')).json();
