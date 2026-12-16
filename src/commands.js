@@ -10,7 +10,7 @@ import { hostname } from 'node:os';
 import { readFile, writeFile } from 'node:fs/promises';
 import { INBOX } from '../vendor/store-js/index.js';
 import { createDeviceSync, decodeSetup, normalizeStorage } from '../vendor/sync-s3-js/index.js';
-import { UsageError, parseDate, parseTime, parseRepeat, pickList, pickView, pickTask, pickStep } from './input.js';
+import { UsageError, parseDate, parseTime, parseRepeat, pickById, pickList, pickGroup, pickView, pickTask, pickStep } from './input.js';
 import { taskLine, taskDetail } from './format.js';
 
 export const STORAGE_KEY = 'cli.storage';
@@ -35,24 +35,40 @@ async function readInput(path) {
 
 function lists({ store }) {
   const counts = store.counts();
+  const row = (l, group = null) => ({ id: l.id, name: l.name, smart: false, open: counts[l.id], group });
   const rows = [
     { id: 'myday', name: 'My Day', smart: true, open: counts.myday },
     { id: 'important', name: 'Important', smart: true, open: counts.important },
     { id: 'planned', name: 'Planned', smart: true, open: counts.planned },
     { id: INBOX, name: 'Tasks', smart: false, open: counts[INBOX] },
-    ...store.lists().map((l) => ({ id: l.id, name: l.name, smart: false, open: counts[l.id] })),
+    ...store.outline().flatMap(({ list: l, group, lists: inIt }) => (group ? inIt.map((i) => row(i, { id: group.id, name: group.name })) : [row(l)])),
   ];
+  const line = (r) => `${(r.smart || r.id === INBOX ? r.id : r.id.slice(0, 8)).padEnd(10)}${r.group ? '  ' : ''}${r.name}  (${r.open})`;
+  const lines = rows.slice(0, 4).map(line);
+  for (const { list: l, group, lists: inIt } of store.outline()) {
+    if (group) lines.push(`${group.id.slice(0, 8).padEnd(10)}${group.name}:`, ...inIt.map((i) => line(row(i, group))));
+    else lines.push(line(row(l)));
+  }
   return {
     data: rows,
-    text: rows.map((r) => `${(r.smart || r.id === INBOX ? r.id : r.id.slice(0, 8)).padEnd(10)}${r.name}  (${r.open})`).join('\n'),
+    text: lines.join('\n'),
   };
 }
 
-function list({ store, args }) {
+// What --before names, for a list or group in no group: a list in no group,
+// or a group.
+function pickOutside(store, ref) {
+  const all = store.outline().map((o) => o.group ?? o.list);
+  const byName = all.filter((i) => i.name.toLowerCase() === String(ref).trim().toLowerCase());
+  if (byName.length > 1) throw new UsageError(`More than one list or group is called "${ref}"; use its id`);
+  return byName[0]?.id ?? pickById(all, ref, 'list or group outside the groups').id;
+}
+
+function list({ store, args, opts }) {
   const [sub, ...rest] = args;
   if (sub === 'add') {
-    need(rest, 1, 'list add <name>');
-    const id = store.createList(rest.join(' '));
+    need(rest, 1, 'list add <name> [--group G]');
+    const id = store.createList(rest.join(' '), { groupId: opts.group === undefined ? null : pickGroup(store, opts.group) });
     return { data: { id }, text: `Added list ${id.slice(0, 8)} ${store.getList(id).name}` };
   }
   if (sub === 'rename') {
@@ -70,7 +86,62 @@ function list({ store, args }) {
     store.deleteList(id);
     return { data: { id }, text: `Deleted list ${name}` };
   }
-  throw new UsageError('Usage: todo-alt list add|rename|delete ...');
+  if (sub === 'move') {
+    need(rest, 1, 'list move <list> [--group G|none] [--before L]');
+    const id = pickList(store, rest[0]);
+    if (id === INBOX) throw new UsageError('The Tasks list cannot be moved');
+    const groupId = opts.group === undefined ? store.getList(id).groupId : pickGroup(store, opts.group);
+    let before = null;
+    if (opts.before !== undefined) {
+      before = groupId === null ? pickOutside(store, opts.before) : pickList(store, opts.before);
+      if (groupId !== null && store.getList(before)?.groupId !== groupId) throw new UsageError(`${listName(store, before)} is not in the group ${store.getGroup(groupId).name}`);
+    }
+    store.moveList(id, { before, groupId });
+    return { data: { id, groupId }, text: `Moved list ${listName(store, id)}${groupId ? ` in ${store.getGroup(groupId).name}` : ''}` };
+  }
+  throw new UsageError('Usage: todo-alt list add|rename|move|delete ...');
+}
+
+function groups({ store }) {
+  const rows = store.outline().filter((o) => o.group).map(({ group, lists: inIt }) => ({ id: group.id, name: group.name, lists: inIt.map((l) => ({ id: l.id, name: l.name })) }));
+  return {
+    data: rows,
+    text: rows.map((g) => `${g.id.slice(0, 8).padEnd(10)}${g.name}${g.lists.length ? `: ${g.lists.map((l) => l.name).join(', ')}` : ''}`).join('\n') || 'No groups',
+  };
+}
+
+function group({ store, args, opts }) {
+  const [sub, ...rest] = args;
+  const pick = (ref) => {
+    const id = pickGroup(store, ref);
+    if (id === null) throw new UsageError('Say which group');
+    return id;
+  };
+  if (sub === 'add') {
+    need(rest, 1, 'group add <name>');
+    const id = store.createGroup(rest.join(' '));
+    return { data: { id }, text: `Added group ${id.slice(0, 8)} ${store.getGroup(id).name}` };
+  }
+  if (sub === 'rename') {
+    need(rest, 2, 'group rename <group> <new name>');
+    const id = pick(rest[0]);
+    store.renameGroup(id, rest.slice(1).join(' '));
+    return { data: { id }, text: `Renamed to ${store.getGroup(id).name}` };
+  }
+  if (sub === 'move') {
+    need(rest, 1, 'group move <group> [--before L]');
+    const id = pick(rest[0]);
+    store.moveGroup(id, { before: opts.before === undefined ? null : pickOutside(store, opts.before) });
+    return { data: { id }, text: `Moved group ${store.getGroup(id).name}` };
+  }
+  if (sub === 'delete') {
+    need(rest, 1, 'group delete <group>');
+    const id = pick(rest[0]);
+    const { name } = store.getGroup(id);
+    store.deleteGroup(id);
+    return { data: { id }, text: `Deleted group ${name}; its lists are kept` };
+  }
+  throw new UsageError('Usage: todo-alt group add|rename|move|delete ...');
 }
 
 // ------------------------------------------------------------ tasks
@@ -422,7 +493,9 @@ const CREDENTIALS_USAGE = 'Usage: todo-alt sync credentials [-]  with the new ac
 // name -> { run, sync, help }
 export const COMMANDS = {
   lists: { run: lists, help: 'lists                       the lists and smart views, with open counts' },
-  list: { run: list, help: 'list add|rename|delete ...   manage lists' },
+  list: { run: list, help: 'list add|rename|move|delete ...  manage lists' },
+  groups: { run: groups, help: 'groups                      the groups of lists' },
+  group: { run: group, help: 'group add|rename|move|delete ... manage groups; deleting one keeps its lists' },
   tasks: { run: tasks, help: 'tasks [view]                tasks in a list or view (myday, important, planned); default Tasks' },
   add: { run: add, help: 'add <title> [options]       add a task' },
   show: { run: show, help: 'show <task>                 everything about a task' },

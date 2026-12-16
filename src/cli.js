@@ -36,6 +36,8 @@ const OPTIONS = {
   'not-myday': { type: 'boolean' },
   completed: { type: 'boolean', short: 'c' },
   before: { type: 'string' },
+  // lists
+  group: { type: 'string', short: 'g' },
   out: { type: 'string', short: 'o' },
   // sync
   name: { type: 'string' },
@@ -57,7 +59,7 @@ Commands:
 ${Object.values(COMMANDS).map((c) => `  ${c.help}`).join('\n')}
 
 Tasks, steps and lists are named by id, or by the start of it (as shown);
-lists also by name, and the built-in list as "tasks".
+lists and groups also by name, and the built-in list as "tasks".
 
 Task options (add, edit):
   -l, --list L        the list            -d, --due D        YYYY-MM-DD, today, tomorrow, +N, none
@@ -66,6 +68,8 @@ Task options (add, edit):
   -r, --repeat R      daily, weekly, monthly, yearly, weekdays, "every 2 weeks", "weekly on mon,thu", none
       --remind T      YYYY-MM-DDTHH:MM (local), none
 Listing: -c, --completed   include completed tasks
+List options (list add, move): -g, --group G   the group to put it in, or none
+  --before L          (list move, group move) the list or group to go ahead of; otherwise last
 
 Sync setup (or TODO_ALT_S3_ENDPOINT, _BUCKET, _REGION, _PREFIX, _ACCESS_KEY, _SECRET_KEY, _ADDRESSING):
   --endpoint URL --bucket B [--region R] [--prefix P] --access-key K --secret-key S [--addressing path|virtual]

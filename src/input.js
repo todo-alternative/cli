@@ -89,6 +89,17 @@ export function pickList(store, ref) {
   return pickById(store.lists(), r, 'list').id;
 }
 
+// The group `ref` names, by name (ignoring case) or id, or null for 'none'.
+// -> group id or null.
+export function pickGroup(store, ref) {
+  const r = String(ref ?? '').trim();
+  const groups = store.outline().filter((o) => o.group).map((o) => o.group);
+  const byName = groups.filter((g) => g.name.toLowerCase() === r.toLowerCase());
+  if (byName.length === 1) return byName[0].id;
+  if (byName.length > 1) throw new UsageError(`More than one group is called "${r}"; use its id`);
+  return r.toLowerCase() === 'none' ? null : pickById(groups, r, 'group').id;
+}
+
 export const VIEWS = { myday: 'myday', 'my-day': 'myday', important: 'important', planned: 'planned' };
 
 // A view: myday, important, planned, or a list as pickList() reads it.
