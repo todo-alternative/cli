@@ -38,6 +38,37 @@ test('lists, tasks and steps', async (t) => {
   assert.deepEqual(lists.map((l) => l.name), ['My Day', 'Important', 'Planned', 'Tasks', 'Home']);
 });
 
+test('groups of lists', async (t) => {
+  const dir = await tempDir(t);
+  const ok = async (...argv) => {
+    const r = await run(dir, ...argv);
+    assert.equal(r.status, 0, `${argv.join(' ')}: ${r.err}`);
+    return r;
+  };
+  const shape = async () => (await ok('lists', '--json')).json().slice(4).map((l) => (l.group ? `${l.group.name}/${l.name}` : l.name));
+  await ok('list', 'add', 'Reading');
+  await ok('group', 'add', 'My', 'House');
+  await ok('list', 'add', 'Garden', '--group', 'my house');
+  await ok('list', 'add', 'Repairs', '-g', 'My House');
+  assert.deepEqual(await shape(), ['Reading', 'My House/Garden', 'My House/Repairs']);
+  assert.match((await ok('lists')).out, /Reading {2}\(0\)\n\w{8} {2}My House:\n\w{8} {4}Garden {2}\(0\)/);
+  await ok('list', 'move', 'reading', '--group', 'my house', '--before', 'repairs');
+  assert.deepEqual(await shape(), ['My House/Garden', 'My House/Reading', 'My House/Repairs']);
+  await ok('list', 'move', 'garden');
+  assert.deepEqual(await shape(), ['My House/Reading', 'My House/Repairs', 'My House/Garden']);
+  await ok('list', 'move', 'reading', '--group', 'none', '--before', 'my house');
+  assert.deepEqual(await shape(), ['Reading', 'My House/Repairs', 'My House/Garden']);
+  await ok('group', 'move', 'my house', '--before', 'reading');
+  await ok('group', 'rename', 'my house', 'Home');
+  assert.deepEqual((await ok('groups', '--json')).json().map((g) => [g.name, g.lists.map((l) => l.name)]), [['Home', ['Repairs', 'Garden']]]);
+  for (const argv of [['group', 'delete', 'none'], ['list', 'move', 'tasks'], ['list', 'move', 'garden', '--before', 'reading'], ['list', 'add', 'x', '--group', 'nope'], ['group']]) {
+    assert.equal((await run(dir, ...argv)).status, 2, argv.join(' '));
+  }
+  await ok('group', 'delete', 'home');
+  assert.deepEqual(await shape(), ['Repairs', 'Garden', 'Reading']);
+  assert.equal((await ok('groups')).out, 'No groups');
+});
+
 test('a repeating task brings in the next when completed', async (t) => {
   const dir = await tempDir(t);
   const task = (await run(dir, 'add', 'Bins', '--repeat', 'weekly', '--due', '2026-12-07', '--json')).json();

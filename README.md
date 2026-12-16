@@ -24,6 +24,7 @@ Or a binary from a release (`todo-alt-<version>-<platform>`).
 ```sh
 todo-alt add Buy milk --due tomorrow --important
 todo-alt list add Work
+todo-alt group add Office && todo-alt list move work --group office
 todo-alt add Weekly report --list work --repeat "weekly on mon" --myday
 todo-alt tasks myday              # or: important, planned, a list's name; default Tasks
 todo-alt done 1f3a                # tasks are named by the start of their id
@@ -88,7 +89,9 @@ nothing between runs.
 ## For scripts and agents
 
 - `--json` prints the command's data: tasks as `store-js` gives them, with
-  full ids. Messages and warnings go to stderr.
+  full ids. Messages and warnings go to stderr. `lists` gives the lists, each
+  with its `group` ({ id, name } or null); `groups` gives the groups, empty
+  ones included.
 - Exit status: 0 done, 1 failed, 2 bad command line (or no such task), 3
   done here but sync failed.
 - Nothing asks questions. Commands run at the same time on one data
