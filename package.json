@@ -2,18 +2,20 @@
   "name": "@todo-alternative/cli",
   "version": "0.1.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE.txt",
   "description": "todo-alternative from the command line: tasks, sync and backup, for people, scripts, CI and AI agents. No dependencies.",
   "type": "module",
   "bin": {
     "todo-alt": "bin/todo-alt.mjs"
   },
-  "files": ["bin", "src", "vendor"],
+  "files": ["bin", "src", "vendor", "LICENSE.txt", "THIRD-PARTY-NOTICES.txt"],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "vendor": "node tools/vendor.mjs",
+    "notices": "node tools/notices.mjs",
     "build": "node tools/build.mjs"
   }
 }

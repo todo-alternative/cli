@@ -128,6 +128,7 @@ remove the device as you would a lost phone.
 | `src/paths.js` | Where the data directory is. |
 | `vendor/` | Copies of `store-js/src` and `sync-s3-js/src`. Never edit them: change the library, then `npm run vendor`. A test fails if they have drifted. |
 | `tools/build.mjs` | The single-file executables, with `deno compile`. |
+| `tools/notices.mjs` | Writes `THIRD-PARTY-NOTICES.txt`, for the Deno version in `.deno-version`. |
 | `tools/smoke.mjs` | Runs an executable through set-up, joining and syncing two devices. |
 
 ## Tests
@@ -143,7 +144,7 @@ The tests sync between devices through the stand-in S3 server from
 ## Building the binaries
 
 ```sh
-node tools/build.mjs                # every platform, into dist/ (needs deno)
+node tools/build.mjs                # every platform, into dist/ (needs deno, of the version in .deno-version)
 node tools/build.mjs linux-x64      # or some of them
 node tools/smoke.mjs dist/todo-alt-0.1.0-linux-x64
 ```
@@ -152,3 +153,23 @@ CI builds every platform and runs the Linux one through the smoke test. A
 tag `v*` publishes them as a GitHub release. The macOS binaries are not
 signed, so macOS will refuse to open them until they are (or until the user
 clears the quarantine flag).
+
+The executables contain the Deno runtime, whose many parts ask for their
+notices to go with it. Deno publishes no file of them, so
+`THIRD-PARTY-NOTICES.txt` is made here from its source. To move to another
+version of Deno, change `.deno-version`, run `npm run notices` (needs the
+network and cargo; a few minutes), and commit both. It stops at a license it
+does not know or a missing text, to be looked into. The license and the
+notices are inside each executable (`todo-alt license`, `todo-alt license
+notices`) and are published beside them.
+
+## License
+
+Copyright (c) 2026 Bozeman Pass, Inc. The source is available to read, review
+and test, and to host for yourself or within your own organization, but it is
+not open source: it may not be offered to others as a service, redistributed,
+or used to make another product. Using the `todo-alt` we publish is allowed for
+any purpose, in scripts, CI and by AI agents included. The terms are in
+[LICENSE.txt](LICENSE.txt), the same one as the [web app](../web-app)'s: change
+them together. The reasons are in decisions 33 and 34 in
+[the overview](../overview/docs/decisions.md).

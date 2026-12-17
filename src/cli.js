@@ -5,7 +5,7 @@
 // command was done but sync failed (it is kept here and sent next time).
 
 import { parseArgs } from 'node:util';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { TodoStore } from '../vendor/store-js/index.js';
 import { createDeviceSync } from '../vendor/sync-s3-js/index.js';
 import { FileBackend } from './file-backend.js';
@@ -57,6 +57,7 @@ Usage: todo-alt <command> [arguments] [options]
 
 Commands:
 ${Object.values(COMMANDS).map((c) => `  ${c.help}`).join('\n')}
+  license [notices]    print the license, or the notices of the code from others in the executables
 
 Tasks, steps and lists are named by id, or by the start of it (as shown);
 lists and groups also by name, and the built-in list as "tasks".
@@ -107,6 +108,22 @@ export async function main(argv, { io = defaultIo, env = process.env } = {}) {
   if (opts.help || !name || name === 'help') {
     io.out(usage());
     return name || opts.help ? 0 : 2;
+  }
+  // Not among COMMANDS, as it needs no store.
+  if (name === 'license') {
+    if (args.length > 1 || (args.length && args[0] !== 'notices')) {
+      io.err('Usage: todo-alt license [notices]');
+      return 2;
+    }
+    try {
+      const file = args.length ? 'THIRD-PARTY-NOTICES.txt' : 'LICENSE.txt';
+      const text = (await readFile(new URL(`../${file}`, import.meta.url), 'utf8')).trimEnd();
+      io.out(opts.json ? JSON.stringify({ text }, null, 2) : text);
+      return 0;
+    } catch (err) {
+      io.err(err.message);
+      return 1;
+    }
   }
   const command = COMMANDS[name];
   if (!command) {

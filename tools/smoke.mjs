@@ -21,7 +21,8 @@ const s3 = await startFakeS3({ credentials, sign: signRequest });
 const base = mkdtempSync(join(tmpdir(), 'todo-alt-smoke-'));
 // Asynchronously: the S3 server runs in this process, and must keep serving.
 const run = promisify(execFile);
-const todo = async (dir, ...args) => (await run(program, [...prefix, '--dir', join(base, dir), ...args], { encoding: 'utf8' })).stdout;
+const maxBuffer = 1 << 24; // the notices are over 1 MB
+const todo = async (dir, ...args) => (await run(program, [...prefix, '--dir', join(base, dir), ...args], { encoding: 'utf8', maxBuffer })).stdout;
 const check = (ok, what) => {
   if (!ok) throw new Error(`Smoke test failed: ${what}`);
   console.log(`ok  ${what}`);
@@ -29,6 +30,8 @@ const check = (ok, what) => {
 
 try {
   console.log((await todo('a', '--version')).trim());
+  check((await todo('a', 'license')).includes('Bozeman Pass, Inc.'), 'has its license');
+  check((await todo('a', 'license', 'notices')).includes('the Deno authors'), 'has the third-party notices');
   await todo('a', 'add', 'First', '--due', 'tomorrow', '--repeat', 'weekly');
   await todo('a', 'sync', 'setup', '--endpoint', s3.url, '--bucket', 'smoke', '--access-key', credentials.accessKeyId, '--secret-key', credentials.secretAccessKey, '--name', 'A');
   check(JSON.parse(await todo('a', 'status', '--json')).sync.setUp, 'set up sync');

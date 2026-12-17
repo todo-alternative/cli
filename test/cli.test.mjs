@@ -229,3 +229,18 @@ test('sync credentials reads the new key from stdin', async (t) => {
   assert.equal(secretOnly.status, 0, secretOnly.err);
   assert.equal((await run(dir, 'status', '--json')).json().sync.storage.accessKeyId, old.accessKeyId);
 });
+
+test('license prints the license and the notices, without opening a store', async () => {
+  const { main } = await import('../src/cli.js');
+  const run = async (...argv) => {
+    const out = [];
+    const status = await main(argv, { io: { out: (t) => out.push(t), err: () => {} }, env: { TODO_ALT_DIR: '/nonexistent/todo-alt' } });
+    return { status, out: out.join('\n') };
+  };
+  const license = await run('license');
+  assert.equal(license.status, 0);
+  assert.match(license.out, /Bozeman Pass, Inc\./);
+  assert.match((await run('license', 'notices')).out, /Third-party notices/);
+  assert.match(JSON.parse((await run('license', '--json')).out).text, /Bozeman Pass/);
+  assert.equal((await run('license', 'other')).status, 2);
+});
