@@ -21,6 +21,8 @@ export const COPIES = [
   ['sync-s3-js/src', 'vendor/sync-s3-js'],
   // Used only by the tests.
   ['sync-s3-js/tools/fake-s3.mjs', 'test/vendor/fake-s3.mjs'],
+  // For the screenshot.
+  ['store-js/demo/demo-backup.json', 'test/vendor/demo-backup.json'],
 ];
 
 // Why a copy might not match what others will get from the source repository:

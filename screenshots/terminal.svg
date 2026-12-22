@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="764" height="669" viewBox="0 0 764 669">
+<title>todo-alt in a terminal</title>
+<rect x="0.5" y="0.5" width="763" height="668" rx="9" fill="#16181d" stroke="#454b57"/>
+<circle cx="24" cy="19" r="5.5" fill="#454b57"/><circle cx="43" cy="19" r="5.5" fill="#454b57"/><circle cx="62" cy="19" r="5.5" fill="#454b57"/>
+<g font-family="ui-monospace, 'Cascadia Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="15">
+<text x="22" y="53" textLength="9" fill="#7fb0f5">$</text>
+<text x="40" y="53" textLength="189" fill="#ffffff">todo-alt tasks garden</text>
+<text x="22" y="74" textLength="126" fill="#c9ced8">Garden: 4 open</text>
+<text x="22" y="95" textLength="72" fill="#c9ced8">8991f9b7</text>
+<text x="112" y="95" textLength="216" fill="#c9ced8">[ ] Water the greenhouse</text>
+<text x="346" y="95" textLength="342" fill="#c9ced8">(my day, due 2026-10-14, every 2 days)</text>
+<text x="22" y="116" textLength="72" fill="#c9ced8">2e5f4795</text>
+<text x="112" y="116" textLength="225" fill="#c9ced8">[ ] Plant the tulip bulbs</text>
+<text x="355" y="116" textLength="99" fill="#c9ced8">(1/3 steps)</text>
+<text x="22" y="137" textLength="72" fill="#c9ced8">c3dc9499</text>
+<text x="112" y="137" textLength="171" fill="#c9ced8">[ ] Rake the leaves</text>
+<text x="301" y="137" textLength="72" fill="#c9ced8">(my day)</text>
+<text x="22" y="158" textLength="72" fill="#c9ced8">ff71f41f</text>
+<text x="112" y="158" textLength="216" fill="#c9ced8">[ ] Order seed catalogue</text>
+<text x="22" y="200" textLength="9" fill="#7fb0f5">$</text>
+<text x="40" y="200" textLength="162" fill="#ffffff">todo-alt done 8991</text>
+<text x="22" y="221" textLength="72" fill="#c9ced8">8991f9b7</text>
+<text x="112" y="221" textLength="216" fill="#c9ced8">[x] Water the greenhouse</text>
+<text x="346" y="221" textLength="342" fill="#c9ced8">(my day, due 2026-10-14, every 2 days)</text>
+<text x="22" y="242" textLength="279" fill="#c9ced8">(the next occurrence was added)</text>
+<text x="22" y="284" textLength="9" fill="#7fb0f5">$</text>
+<text x="40" y="284" textLength="162" fill="#ffffff">todo-alt show 4758</text>
+<text x="22" y="305" textLength="234" fill="#c9ced8">Write the quarterly report</text>
+<text x="40" y="326" textLength="18" fill="#c9ced8">id</text>
+<text x="139" y="326" textLength="324" fill="#c9ced8">47589cf6-6885-4dfd-ba5c-1eaabc150e62</text>
+<text x="40" y="347" textLength="36" fill="#c9ced8">list</text>
+<text x="139" y="347" textLength="36" fill="#c9ced8">Work</text>
+<text x="40" y="368" textLength="54" fill="#c9ced8">status</text>
+<text x="139" y="368" textLength="36" fill="#c9ced8">open</text>
+<text x="40" y="389" textLength="81" fill="#c9ced8">important</text>
+<text x="139" y="389" textLength="27" fill="#c9ced8">yes</text>
+<text x="40" y="410" textLength="54" fill="#c9ced8">my day</text>
+<text x="139" y="410" textLength="27" fill="#c9ced8">yes</text>
+<text x="40" y="431" textLength="27" fill="#c9ced8">due</text>
+<text x="139" y="431" textLength="90" fill="#c9ced8">2026-10-14</text>
+<text x="40" y="452" textLength="72" fill="#c9ced8">reminder</text>
+<text x="139" y="452" textLength="144" fill="#c9ced8">2026-10-14 14:00</text>
+<text x="40" y="473" textLength="63" fill="#c9ced8">created</text>
+<text x="139" y="473" textLength="144" fill="#c9ced8">2026-10-08 12:05</text>
+<text x="40" y="494" textLength="45" fill="#c9ced8">steps</text>
+<text x="58" y="515" textLength="72" fill="#c9ced8">bc59ee4b</text>
+<text x="148" y="515" textLength="207" fill="#c9ced8">[x] Collect the figures</text>
+<text x="58" y="536" textLength="72" fill="#c9ced8">fb5dd5cb</text>
+<text x="148" y="536" textLength="189" fill="#c9ced8">[x] Draft the summary</text>
+<text x="58" y="557" textLength="72" fill="#c9ced8">a264a9c2</text>
+<text x="148" y="557" textLength="189" fill="#c9ced8">[ ] Update the charts</text>
+<text x="58" y="578" textLength="72" fill="#c9ced8">f0b6619a</text>
+<text x="148" y="578" textLength="171" fill="#c9ced8">[ ] Send for review</text>
+<text x="40" y="599" textLength="36" fill="#c9ced8">note</text>
+<text x="58" y="620" textLength="297" fill="#c9ced8">Figures are in the shared folder.</text>
+<text x="58" y="641" textLength="279" fill="#c9ced8">Keep it to two pages this time.</text>
+</g>
+</svg>
