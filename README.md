@@ -6,6 +6,8 @@ your other devices through your S3 bucket, encrypted. It is for debugging,
 for scripts and CI (backups, bulk changes), and for AI agents that manage
 tasks for you.
 
+![todo-alt in a terminal: listing a list's tasks, completing one, and showing another's details](screenshots/terminal.svg)
+
 Plain JavaScript (ES modules) on [`store-js`](../store-js) and
 [`sync-s3-js`](../sync-s3-js), no dependencies, no build step. It runs on
 Node 20 or later, and is also built into single-file executables for
@@ -129,6 +131,7 @@ remove the device as you would a lost phone.
 | `vendor/` | Copies of `store-js/src` and `sync-s3-js/src`. Never edit them: change the library, then `npm run vendor`. A test fails if they have drifted. |
 | `tools/build.mjs` | The single-file executables, with `deno compile`. |
 | `tools/notices.mjs` | Writes `THIRD-PARTY-NOTICES.txt`, for the Deno version in `.deno-version`. |
+| `tools/make-screenshots.mjs` | Makes the picture above. |
 | `tools/smoke.mjs` | Runs an executable through set-up, joining and syncing two devices. |
 
 ## Tests
@@ -140,6 +143,18 @@ node tools/smoke.mjs node bin/todo-alt.mjs # the program as a separate process
 
 The tests sync between devices through the stand-in S3 server from
 `sync-s3-js` (copied to `test/vendor/`), which checks request signatures.
+
+## Screenshot
+
+`screenshots/terminal.svg` is the picture above, also for the web site. It
+shows what the commands really print, with the demo tasks of
+[store-js](../store-js/demo/README.md), of which `npm run vendor` keeps a copy
+in `test/vendor/`. A test fails when the output or the demo tasks have changed
+since; then make it again and commit it:
+
+```sh
+npm run screenshots
+```
 
 ## Building the binaries
 
