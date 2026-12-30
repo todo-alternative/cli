@@ -189,6 +189,13 @@ test('new storage credentials are passed on to the other devices', async (t) => 
   assert.equal(status.sync.storage.secretAccessKey, undefined, 'no secret in status');
   assert.equal(status.sync.oldCredentialsWork, true);
   assert.match((await run(laptop, 'status')).out, /access key new-key[\s\S]*old storage access key still works/);
+  const progress = (await run(laptop, 'sync', 'devices')).out;
+  assert.match(progress, /Laptop  \(this one\)  Synced with the new storage key/);
+  assert.match(progress, /CI .*Waiting for confirmation/);
+  assert.match(progress, /stolen device.*fresh setup code/s);
+  const devices = (await run(laptop, 'sync', 'devices', '--json')).json();
+  assert.equal(devices.find(d => d.name === 'CI').rotation, 'pending');
+  assert.equal(devices.find(d => d.name === 'Laptop').rotation, 'storage');
   // A setup code now carries the new key.
   const code = (await run(laptop, 'sync', 'code', '--json')).json().setupCode;
   assert.equal(decodeSetup(code).storage.accessKeyId, fresh.accessKeyId);
@@ -198,6 +205,7 @@ test('new storage credentials are passed on to the other devices', async (t) => 
   assert.equal((await run(ci, 'sync')).status, 0);
   assert.equal((await run(ci, 'status', '--json')).json().sync.storage.accessKeyId, fresh.accessKeyId);
 
+  assert.match((await run(laptop, 'sync', 'devices')).out, /CI .*Synced with the new storage key/);
   // ...and keeps syncing once the old key is deleted.
   s3.accepted.splice(s3.accepted.findIndex((c) => c.accessKeyId === old.accessKeyId), 1);
   const added = await run(ci, 'add', 'From CI');
@@ -206,6 +214,7 @@ test('new storage credentials are passed on to the other devices', async (t) => 
   assert.deepEqual(titles, ['After the change', 'From CI']);
   assert.equal((await run(laptop, 'status', '--json')).json().sync.oldCredentialsWork, false, 'the old key is seen refused');
   assert.equal((await run(ci, 'sync')).status, 0);
+  assert.doesNotMatch((await run(laptop, 'sync', 'devices')).out, /stolen device/);
 });
 
 test('sync credentials reads the new key from stdin', async (t) => {
