@@ -439,10 +439,23 @@ async function sync(ctx) {
   }
   if (sub === 'devices') {
     const devices = await device.devices();
-    return {
-      data: devices,
-      text: devices.map((d) => `${d.id.slice(0, 8)}  ${d.name || '(no name)'}${d.self ? '  (this one)' : ''}${d.listed ? '' : '  (joined, not yet confirmed)'}`).join('\n'),
+    const labels = {
+      storage: 'Synced with the new storage key',
+      vault: 'New vault key confirmed · Storage key switch unconfirmed',
+      pending: 'Waiting for confirmation',
     };
+    const lines = devices.map((d) => {
+      const fields = [d.id.slice(0, 8), d.name || '(no name)'];
+      if (d.self) fields.push('(this one)');
+      if (!d.listed) fields.push('(joined, not yet confirmed)');
+      if (d.rotation) fields.push(labels[d.rotation]);
+      return fields.join('  ');
+    });
+    if ((await device.status()).oldCredentialsWork) {
+      lines.push('', 'The old storage access key still works. A stolen device can still reach the bucket.',
+        'You can revoke the old key now at your storage provider. Unconfirmed devices may need a fresh setup code.');
+    }
+    return { data: devices, text: lines.join('\n') };
   }
   if (sub === 'credentials') {
     if (rest.length > 1 || (rest.length && rest[0] !== '-')) throw new UsageError(CREDENTIALS_USAGE);
